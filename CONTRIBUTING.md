@@ -108,7 +108,7 @@ published here so the contract is mutual and visible:
 | Stage                                   | Target            |
 |-----------------------------------------|-------------------|
 | First maintainer response on a new PR   | 3 business days   |
-| First response on a `good first issue`  | 2 business days   |
+| First response on a `good first issue`  | 5 business days   |
 | Review round-trip after you push        | 5 business days   |
 
 If a PR goes quiet past these windows, ping `@mysql/triage` on the thread.
