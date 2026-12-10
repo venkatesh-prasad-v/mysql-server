@@ -26,40 +26,40 @@
 
 #include "my_config.h"
 
-#include <signal.h>
-#include <stdint.h>  // int32_t
-#include <sys/types.h>
-#include <time.h>
 #include <atomic>
-#include <string>
+#include <stdint.h>  // int32_t
 #include <vector>
+#include <time.h>
+#include <string>
+#include <sys/types.h>
+#include <signal.h>
 
-#include <mysql/components/minimal_chassis.h>
 #include <mysql/components/services/dynamic_loader_scheme_file.h>
-#include "lex_string.h"
-#include "my_command.h"
+#include <mysql/components/minimal_chassis.h>
 #include "my_compress.h"
+#include "my_sqlcommand.h"  // SQLCOM_END
 #include "my_getopt.h"
+#include "my_sys.h"         // MY_TMPDIR
 #include "my_hostname.h"  // HOSTNAME_LENGTH
 #include "my_inttypes.h"
 #include "my_io.h"
+#include "lex_string.h"
 #include "my_psi_config.h"
+#include "my_command.h"
 #include "my_sharedlib.h"
-#include "my_sqlcommand.h"  // SQLCOM_END
-#include "my_sys.h"         // MY_TMPDIR
 #include "my_thread.h"      // my_thread_attr_t
 #include "mysql/components/services/bits/mysql_cond_bits.h"
 #include "mysql/components/services/bits/mysql_mutex_bits.h"
 #include "mysql/components/services/bits/mysql_rwlock_bits.h"
-#include "mysql/components/services/bits/psi_cond_bits.h"
-#include "mysql/components/services/bits/psi_file_bits.h"
 #include "mysql/components/services/bits/psi_mutex_bits.h"
 #include "mysql/components/services/bits/psi_rwlock_bits.h"
+#include "mysql/status_var.h"
 #include "mysql/components/services/bits/psi_socket_bits.h"
 #include "mysql/components/services/bits/psi_stage_bits.h"
+#include "mysql/components/services/bits/psi_cond_bits.h"
+#include "mysql/components/services/bits/psi_file_bits.h"
 #include "mysql/components/services/bits/psi_statement_bits.h"
 #include "mysql/components/services/bits/psi_thread_bits.h"
-#include "mysql/status_var.h"
 #include "mysql/strings/m_ctype.h"
 #include "mysql_com.h"  // SERVER_VERSION_LENGTH
 #ifdef _WIN32
@@ -241,9 +241,9 @@ extern bool opt_binlog_expire_logs_auto_purge;
 extern uint sync_binlog_period, sync_relaylog_period, sync_relayloginfo_period,
     sync_masterinfo_period, opt_mta_checkpoint_period, opt_mta_checkpoint_group;
 extern ulong opt_tc_log_size, tc_log_max_pages_used, tc_log_page_size;
-extern ulong tc_log_page_waits;
-extern bool relay_log_purge;
-extern bool relay_log_recovery;
+extern ulong    tc_log_page_waits;
+extern bool           relay_log_purge;
+extern bool     relay_log_recovery;
 extern std::atomic<bool> offline_mode;
 extern uint test_flags, select_errors, ha_open_options;
 extern uint protocol_version, mysqld_port;
