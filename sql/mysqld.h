@@ -26,48 +26,48 @@
 
 #include "my_config.h"
 
-#include <atomic>
 #include <stdint.h>  // int32_t
-#include <vector>
 #include <time.h>
 #include <string>
-#include <sys/types.h>
 #include <signal.h>
+#include <vector>
+#include <sys/types.h>
+#include <atomic>
 
-#include <mysql/components/services/dynamic_loader_scheme_file.h>
 #include <mysql/components/minimal_chassis.h>
+#include <mysql/components/services/dynamic_loader_scheme_file.h>
 #include "my_compress.h"
-#include "my_sqlcommand.h"  // SQLCOM_END
-#include "my_getopt.h"
+#include "my_inttypes.h"
 #include "my_sys.h"         // MY_TMPDIR
 #include "my_hostname.h"  // HOSTNAME_LENGTH
-#include "my_inttypes.h"
+#include "my_psi_config.h"
+#include "my_getopt.h"
+#include "my_sharedlib.h"
+#include "my_command.h"
+#include "my_thread.h"      // my_thread_attr_t
 #include "my_io.h"
 #include "lex_string.h"
-#include "my_psi_config.h"
-#include "my_command.h"
-#include "my_sharedlib.h"
-#include "my_thread.h"      // my_thread_attr_t
 #include "mysql/components/services/bits/mysql_cond_bits.h"
-#include "mysql/components/services/bits/mysql_mutex_bits.h"
-#include "mysql/components/services/bits/mysql_rwlock_bits.h"
-#include "mysql/components/services/bits/psi_mutex_bits.h"
-#include "mysql/components/services/bits/psi_rwlock_bits.h"
 #include "mysql/status_var.h"
-#include "mysql/components/services/bits/psi_socket_bits.h"
-#include "mysql/components/services/bits/psi_stage_bits.h"
+#include "mysql/components/services/bits/mysql_mutex_bits.h"
+#include "mysql/components/services/bits/psi_mutex_bits.h"
+#include "mysql/components/services/bits/mysql_rwlock_bits.h"
+#include "my_sqlcommand.h"  // SQLCOM_END
 #include "mysql/components/services/bits/psi_cond_bits.h"
-#include "mysql/components/services/bits/psi_file_bits.h"
 #include "mysql/components/services/bits/psi_statement_bits.h"
+#include "mysql/components/services/bits/psi_rwlock_bits.h"
+#include "mysql/components/services/bits/psi_stage_bits.h"
+#include "mysql/components/services/bits/psi_file_bits.h"
 #include "mysql/components/services/bits/psi_thread_bits.h"
+#include "mysql/components/services/bits/psi_socket_bits.h"
 #include "mysql/strings/m_ctype.h"
 #include "mysql_com.h"  // SERVER_VERSION_LENGTH
 #ifdef _WIN32
 #include "sql/nt_servc.h"
 #endif  // _WIN32
 #include "aggregated_stats.h"
-#include "sql/sql_bitmap.h"
 #include "sql/sql_const.h"  // UUID_LENGTH
+#include "sql/sql_bitmap.h"
 
 class Rpl_global_filter;
 class Rpl_acf_configuration_handler;
