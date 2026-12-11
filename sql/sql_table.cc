@@ -3414,7 +3414,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
           Write single-table DROP TABLE statement to binary log.
 
           Do this even if table was dropped as part of DROP DATABASE statement,
-          as this descreases chance of things getting out of sync in case of
+          as this decreases chance of things getting out of sync in case of
           crash.
         */
         if (drop_ctx.drop_database) {
