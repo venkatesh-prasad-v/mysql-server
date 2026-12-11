@@ -232,13 +232,13 @@ extern const char *default_storage_engine;
 extern const char *default_tmp_storage_engine;
 extern ulonglong temptable_max_ram;
 extern ulonglong temptable_max_mmap;
-extern bool using_udf_functions;
-extern bool locked_in_memory;
-extern bool opt_using_transactions;
-extern ulong current_pid;
-extern ulong binlog_expire_logs_seconds;
-extern bool opt_binlog_expire_logs_auto_purge;
-extern uint sync_binlog_period, sync_relaylog_period, sync_relayloginfo_period,
+extern bool   using_udf_functions;
+      extern bool locked_in_memory;
+extern       bool opt_using_transactions;
+extern ulong  current_pid;
+extern ulong    binlog_expire_logs_seconds;
+extern bool         opt_binlog_expire_logs_auto_purge;
+extern      uint sync_binlog_period, sync_relaylog_period, sync_relayloginfo_period,
     sync_masterinfo_period, opt_mta_checkpoint_period, opt_mta_checkpoint_group;
 extern ulong opt_tc_log_size, tc_log_max_pages_used, tc_log_page_size;
 extern ulong    tc_log_page_waits;
