@@ -25,21 +25,21 @@
 
 #include <set>
 
+#include "sql/dd/dd_table.h"
 #include "scope_guard.h"
 #include "sql/dd/dd.h"  // dd::get_dictionary
-#include "sql/dd/dd_table.h"
 #include "sql/dd/dictionary.h"                 // dd::get_dictionary
 #include "sql/dd/types/foreign_key.h"          // dd::Foreign_key
-#include "sql/dd/types/foreign_key_element.h"  // dd::Foreign_key
 #include "sql/field.h"
-#include "sql/histograms/table_histograms.h"
 #include "sql/key.h"
+#include "sql/dd/types/foreign_key_element.h"  // dd::Foreign_key
+#include "sql/histograms/table_histograms.h"
 #include "sql/mysqld.h"
 #include "sql/sql_base.h"
-#include "sql/sql_class.h"
 #include "sql/table.h"                     // TABLE_SHARE_FOREIGN_KEY_INFO
-#include "sql/table_trigger_dispatcher.h"  // Table_trigger_dispatcher
 #include "sql/trigger_chain.h"
+#include "sql/sql_class.h"
+#include "sql/table_trigger_dispatcher.h"  // Table_trigger_dispatcher
 
 /**
   With the ON CASCADE DELETE/UPDATE clause, deleting from the parent table
