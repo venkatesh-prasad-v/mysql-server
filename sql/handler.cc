@@ -339,7 +339,8 @@ struct st_sys_tbl_chk_params {
 };
 
 static plugin_ref ha_default_plugin(THD *thd) {
-  if (thd->variables.table_plugin) return thd->variables.table_plugin;
+  if (thd->variables.table_plugin)
+    return thd->variables.table_plugin;
   return my_plugin_lock(thd, &global_system_variables.table_plugin);
 }
 
@@ -629,7 +630,9 @@ handler *get_new_handler(TABLE_SHARE *share, bool partitioned, MEM_ROOT *alloc,
     Here the call to current_thd() is ok as we call this function a lot of
     times but we enter this branch very seldom.
   */
-  return get_new_handler(share, partitioned, alloc,
+  return get_new_handler(share, 
+    partitioned,
+    alloc,
                          ha_default_handlerton(current_thd));
 }
 
@@ -4389,11 +4392,16 @@ void handler::print_error(int error, myf errflag) {
       char child_key_name[NAME_LEN + 1];
       if (get_foreign_dup_key(child_table_name, sizeof(child_table_name),
                               child_key_name, sizeof(child_key_name))) {
-        my_error(ER_FOREIGN_DUPLICATE_KEY_WITH_CHILD_INFO, errflag,
-                 table_share->table_name.str, rec.c_ptr_safe(),
+        my_error(ER_FOREIGN_DUPLICATE_KEY_WITH_CHILD_INFO, 
+          errflag,
+                 
+          table_share->table_name.str, 
+          
+          rec.c_ptr_safe(),
                  child_table_name, child_key_name);
       } else {
-        my_error(ER_FOREIGN_DUPLICATE_KEY_WITHOUT_CHILD_INFO, errflag,
+        my_error(ER_FOREIGN_DUPLICATE_KEY_WITHOUT_CHILD_INFO, 
+          errflag,
                  table_share->table_name.str, rec.c_ptr_safe());
       }
       return;
