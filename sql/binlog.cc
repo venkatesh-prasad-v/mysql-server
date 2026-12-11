@@ -1909,7 +1909,7 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
              /*
                A transaction with an empty owned gtid should call
                end_gtid_violating_transaction(...) to clear the
-               flag thd->has_gtid_consistency_violatoin in case
+               flag thd->has_gtid_consistency_violation in case
                it is set. It missed the clear in ordered_commit,
                because its binlog transaction cache is empty.
              */
@@ -2256,7 +2256,7 @@ class Binlog_cache_compressor {
   /// Size after compression, if compression succeeded. Otherwise,
   /// size before compression.
   size_t m_compressed_size;
-  /// Compression algorithm, if compression succeded; otherwise NONE.
+  /// Compression algorithm, if compression succeeded; otherwise NONE.
   mysql::binlog::event::compression::type m_compression_type;
 };
 
@@ -2889,7 +2889,7 @@ end:
     error = trx_coordinator::rollback_in_engines(thd, all);
     if (!error && !thd->is_error()) {
       /*
-        XA-rollback ignores the gtid_state, if the transaciton
+        XA-rollback ignores the gtid_state, if the transaction
         is empty.
       */
       if (is_empty && !thd->slave_thread) gtid_state->update_on_rollback(thd);
