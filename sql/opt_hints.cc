@@ -90,7 +90,7 @@ struct st_opt_hint_info opt_hint_info[] = {
 
 /**
   Prefix for system generated query block name.
-  Used in information warning in EXPLAIN oputput.
+  Used in information warning in EXPLAIN output.
 */
 
 const LEX_CSTRING sys_qb_prefix = {"select#", 7};

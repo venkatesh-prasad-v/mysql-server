@@ -741,7 +741,7 @@ struct TABLE_SHARE {
       : m_version(version), m_secondary_engine(secondary) {}
 
   /*
-    Managed collection of refererence-counted snapshots of histograms statistics
+    Managed collection of reference-counted snapshots of histograms statistics
     for the table. TABLE objects acquire/release pointers to histogram
     statistics from this collection. A new statistics snapshot is inserted when
     the share is initialized and when histograms are updated/dropped.
