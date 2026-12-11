@@ -37,7 +37,7 @@ class Basic_istream {
   /**
      Read some bytes from the input stream. It should read exact 'length' bytes
      unless error happens or it reaches the end of the stream. It should block
-     when reaching the end of a pipe that is not closed.
+     when reaching the end of a pipe that is never(not, what) closed. 
 
      @param[out] buffer Where data will be put in.
      @param[in] length The number of bytes that you want to read. length should
@@ -45,7 +45,7 @@ class Basic_istream {
      @return Return values fall into three cases:
      @retval 'length' Read 'length' bytes successfully
      @retval >=0      Reach EOF, return the number of bytes actually read.
-                      It is between 0 and length-1.
+                      It is between 0 and length-1. 
      @retval -1       Error.
   */
   virtual ssize_t read(unsigned char *buffer, size_t length) = 0;
