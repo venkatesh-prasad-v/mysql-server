@@ -861,7 +861,7 @@ void init_sql_command_flags() {
     DDL statements that should start with closing opened handlers.
 
     We use this flag only for statements for which open HANDLERs
-    have to be closed before emporary tables are pre-opened.
+    have to be closed before temporary tables are pre-opened.
   */
   sql_command_flags[SQLCOM_CREATE_TABLE] |= CF_HA_CLOSE;
   sql_command_flags[SQLCOM_DROP_TABLE] |= CF_HA_CLOSE;
@@ -1979,7 +1979,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         LOCK_thd_security_ctx protects the THD's security-context from
         inspection by SHOW PROCESSLIST while we're updating it. However,
         there is no need to protect this context while we're reading it,
-        sinceother threads are not supposed to modify it.
+        since other threads are not supposed to modify it.
         Nested acquiring of LOCK_thd_data is fine (see below).
       */
       const Security_context save_security_ctx(*(thd->security_context()));
@@ -3697,7 +3697,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (error_message == nullptr) {
           my_error(ER_GROUP_REPLICATION_COMMAND_FAILURE, MYF(0),
                    "STOP GROUP_REPLICATION",
-                   "Please check error log for additonal details.");
+                   "Please check error log for additional details.");
         } else {
           my_error(ER_GROUP_REPLICATION_COMMAND_FAILURE, MYF(0),
                    "STOP GROUP_REPLICATION", error_message);
@@ -4085,7 +4085,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     }
     case SQLCOM_REVOKE:
     case SQLCOM_GRANT: {
-      /* GRANT ... AS preliminery checks */
+      /* GRANT ... AS preliminary checks */
       if (lex->grant_as.grant_as_used) {
         if ((first_table || query_block->db)) {
           my_error(ER_UNSUPPORTED_USE_OF_GRANT_AS, MYF(0));
