@@ -65,18 +65,23 @@
 #include "mysql/psi/mysql_file.h"
 #include "mysql/psi/mysql_mutex.h"
 #include "mysql/psi/mysql_table.h"
+#include "sql/session_tracker.h"
+#include "sql/sql_base.h"  // free_io_cache
+#include "sql/sql_bitmap.h"
+#include "sql/sql_class.h"
+#include "sql/sql_error.h"
+#include "sql/sql_lex.h"
+#include "sql/sql_parse.h"   // check_stack_overrun
+#include "sql/sql_plugin.h"  // plugin_foreach
+#include "sql/sql_select.h"  // actual_key_parts
+#include "sql/sql_table.h"   // build_table_filename
+#include "sql/strfunc.h"     // strnncmp_nopads
+
 #include "mysql/psi/mysql_transaction.h"
 #include "mysql/psi/psi_table.h"
 #include "mysql/service_mysql_alloc.h"
 #include "mysql/strings/m_ctype.h"
 #include "mysql_com.h"
-#include "mysql_version.h"  // MYSQL_VERSION_ID
-#include "mysqld_error.h"
-#include "prealloced_array.h"
-#include "sd_notify.h"             // for sysd::notify() calls
-#include "sql/auth/auth_common.h"  // check_readonly() and SUPER_ACL
-#include "sql/binlog.h"            // mysql_bin_log
-#include "sql/check_stack.h"
 #include "sql/clone_handler.h"
 #include "sql/current_thd.h"
 #include "sql/dd/cache/dictionary_client.h"  // dd::cache::Dictionary_client
@@ -108,18 +113,15 @@
 #include "sql/rpl_replica_commit_order_manager.h"  // Commit_order_manager
 #include "sql/rpl_rli.h"                // is_atomic_ddl_commit_on_slave
 #include "sql/rpl_write_set_handler.h"  // add_pke
+#include "mysql_version.h"  // MYSQL_VERSION_ID
+#include "mysqld_error.h"
+#include "prealloced_array.h"
+#include "sd_notify.h"             // for sysd::notify() calls
+#include "sql/auth/auth_common.h"  // check_readonly() and SUPER_ACL
+#include "sql/binlog.h"            // mysql_bin_log
+#include "sql/check_stack.h"
+
 #include "sql/sdi_utils.h"              // import_serialized_meta_data
-#include "sql/session_tracker.h"
-#include "sql/sql_base.h"  // free_io_cache
-#include "sql/sql_bitmap.h"
-#include "sql/sql_class.h"
-#include "sql/sql_error.h"
-#include "sql/sql_lex.h"
-#include "sql/sql_parse.h"   // check_stack_overrun
-#include "sql/sql_plugin.h"  // plugin_foreach
-#include "sql/sql_select.h"  // actual_key_parts
-#include "sql/sql_table.h"   // build_table_filename
-#include "sql/strfunc.h"     // strnncmp_nopads
 #include "sql/system_variables.h"
 #include "sql/table.h"
 #include "sql/tc_log.h"
@@ -337,7 +339,8 @@ struct st_sys_tbl_chk_params {
 };
 
 static plugin_ref ha_default_plugin(THD *thd) {
-  if (thd->variables.table_plugin) return thd->variables.table_plugin;
+  if (thd->variables.table_plugin)
+    return thd->variables.table_plugin;
   return my_plugin_lock(thd, &global_system_variables.table_plugin);
 }
 
@@ -627,7 +630,9 @@ handler *get_new_handler(TABLE_SHARE *share, bool partitioned, MEM_ROOT *alloc,
     Here the call to current_thd() is ok as we call this function a lot of
     times but we enter this branch very seldom.
   */
-  return get_new_handler(share, partitioned, alloc,
+  return get_new_handler(share, 
+    partitioned,
+    alloc,
                          ha_default_handlerton(current_thd));
 }
 
@@ -4394,11 +4399,16 @@ void handler::print_error(int error, myf errflag) {
       char child_key_name[NAME_LEN + 1];
       if (get_foreign_dup_key(child_table_name, sizeof(child_table_name),
                               child_key_name, sizeof(child_key_name))) {
-        my_error(ER_FOREIGN_DUPLICATE_KEY_WITH_CHILD_INFO, errflag,
-                 table_share->table_name.str, rec.c_ptr_safe(),
+        my_error(ER_FOREIGN_DUPLICATE_KEY_WITH_CHILD_INFO, 
+          errflag,
+                 
+          table_share->table_name.str, 
+          
+          rec.c_ptr_safe(),
                  child_table_name, child_key_name);
       } else {
-        my_error(ER_FOREIGN_DUPLICATE_KEY_WITHOUT_CHILD_INFO, errflag,
+        my_error(ER_FOREIGN_DUPLICATE_KEY_WITHOUT_CHILD_INFO, 
+          errflag,
                  table_share->table_name.str, rec.c_ptr_safe());
       }
       return;

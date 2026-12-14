@@ -26,48 +26,48 @@
 
 #include "my_config.h"
 
-#include <signal.h>
 #include <stdint.h>  // int32_t
-#include <sys/types.h>
 #include <time.h>
-#include <atomic>
 #include <string>
+#include <signal.h>
 #include <vector>
+#include <sys/types.h>
+#include <atomic>
 
 #include <mysql/components/minimal_chassis.h>
-#include <mysql/components/services/dynamic_loader_scheme_file.h>
-#include "lex_string.h"
-#include "my_command.h"
+#include "my_sys.h"         // MY_TMPDIR
 #include "my_compress.h"
-#include "my_getopt.h"
-#include "my_hostname.h"  // HOSTNAME_LENGTH
 #include "my_inttypes.h"
+#include "my_hostname.h"  // HOSTNAME_LENGTH
 #include "my_io.h"
+#include <mysql/components/services/dynamic_loader_scheme_file.h>
 #include "my_psi_config.h"
 #include "my_sharedlib.h"
-#include "my_sqlcommand.h"  // SQLCOM_END
-#include "my_sys.h"         // MY_TMPDIR
+#include "my_command.h"
 #include "my_thread.h"      // my_thread_attr_t
-#include "mysql/components/services/bits/mysql_cond_bits.h"
-#include "mysql/components/services/bits/mysql_mutex_bits.h"
-#include "mysql/components/services/bits/mysql_rwlock_bits.h"
-#include "mysql/components/services/bits/psi_cond_bits.h"
-#include "mysql/components/services/bits/psi_file_bits.h"
-#include "mysql/components/services/bits/psi_mutex_bits.h"
-#include "mysql/components/services/bits/psi_rwlock_bits.h"
-#include "mysql/components/services/bits/psi_socket_bits.h"
-#include "mysql/components/services/bits/psi_stage_bits.h"
-#include "mysql/components/services/bits/psi_statement_bits.h"
-#include "mysql/components/services/bits/psi_thread_bits.h"
+#include "my_getopt.h"
+#include "lex_string.h"
 #include "mysql/status_var.h"
+#include "mysql/components/services/bits/mysql_mutex_bits.h"
+#include "mysql/components/services/bits/psi_statement_bits.h"
+#include "mysql/components/services/bits/psi_mutex_bits.h"
+#include "my_sqlcommand.h"  // SQLCOM_END
+#include "mysql/components/services/bits/psi_cond_bits.h"
+#include "mysql/components/services/bits/mysql_cond_bits.h"
+#include "mysql/components/services/bits/psi_rwlock_bits.h"
+#include "mysql/components/services/bits/psi_stage_bits.h"
+#include "mysql/components/services/bits/psi_file_bits.h"
+#include "mysql/components/services/bits/mysql_rwlock_bits.h"
+#include "mysql/components/services/bits/psi_thread_bits.h"
+#include "mysql/components/services/bits/psi_socket_bits.h"
 #include "mysql/strings/m_ctype.h"
 #include "mysql_com.h"  // SERVER_VERSION_LENGTH
 #ifdef _WIN32
 #include "sql/nt_servc.h"
 #endif  // _WIN32
 #include "aggregated_stats.h"
-#include "sql/sql_bitmap.h"
 #include "sql/sql_const.h"  // UUID_LENGTH
+#include "sql/sql_bitmap.h"
 
 class Rpl_global_filter;
 class Rpl_acf_configuration_handler;
@@ -232,18 +232,18 @@ extern const char *default_storage_engine;
 extern const char *default_tmp_storage_engine;
 extern ulonglong temptable_max_ram;
 extern ulonglong temptable_max_mmap;
-extern bool using_udf_functions;
-extern bool locked_in_memory;
-extern bool opt_using_transactions;
-extern ulong current_pid;
-extern ulong binlog_expire_logs_seconds;
-extern bool opt_binlog_expire_logs_auto_purge;
-extern uint sync_binlog_period, sync_relaylog_period, sync_relayloginfo_period,
+extern bool   using_udf_functions;
+      extern bool locked_in_memory;
+extern       bool opt_using_transactions;
+extern ulong  current_pid;
+extern ulong    binlog_expire_logs_seconds;
+extern bool         opt_binlog_expire_logs_auto_purge;
+extern      uint sync_binlog_period, sync_relaylog_period, sync_relayloginfo_period,
     sync_masterinfo_period, opt_mta_checkpoint_period, opt_mta_checkpoint_group;
 extern ulong opt_tc_log_size, tc_log_max_pages_used, tc_log_page_size;
-extern ulong tc_log_page_waits;
-extern bool relay_log_purge;
-extern bool relay_log_recovery;
+extern ulong    tc_log_page_waits;
+extern bool           relay_log_purge;
+extern bool     relay_log_recovery;
 extern std::atomic<bool> offline_mode;
 extern uint test_flags, select_errors, ha_open_options;
 extern uint protocol_version, mysqld_port;

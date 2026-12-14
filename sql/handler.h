@@ -46,36 +46,36 @@
 #include <string>
 #include <string_view>
 
-#include <mysql/components/services/bulk_data_service.h>
 #include <mysql/components/services/page_track_service.h>
+#include <mysql/components/services/bulk_data_service.h>
 #include "ft_global.h"  // ft_hints
 #include "lex_string.h"
 #include "map_helpers.h"
+#include "sql/dd/string_type.h"
 #include "my_alloc.h"
 #include "my_base.h"
 #include "my_bitmap.h"
 #include "my_checksum.h"  // ha_checksum
-#include "my_compiler.h"
 #include "my_dbug.h"
+#include "sql/join_optimizer/overflow_bitset.h"
 #include "my_double2ulonglong.h"
-#include "my_inttypes.h"
+#include "sql/sql_const.h"       // SHOW_COMP_OPTION
 #include "my_io.h"
 #include "my_sys.h"
-#include "my_table_map.h"
 #include "my_thread_local.h"  // my_errno
+#include "my_compiler.h"
+#include "my_inttypes.h"
 #include "mysql/components/services/bits/psi_table_bits.h"
-#include "mysql/strings/m_ctype.h"
 #include "sql/dd/object_id.h"  // dd::Object_id
-#include "sql/dd/string_type.h"
 #include "sql/dd/types/object_table.h"  // dd::Object_table
 #include "sql/discrete_interval.h"      // Discrete_interval
-#include "sql/join_optimizer/overflow_bitset.h"
+#include "thr_lock.h"            // thr_lock_type
 #include "sql/key.h"
-#include "sql/sql_const.h"       // SHOW_COMP_OPTION
+#include "my_table_map.h"
 #include "sql/sql_list.h"        // SQL_I_List
 #include "sql/sql_plugin_ref.h"  // plugin_ref
 #include "string_with_len.h"     // STRING_WITH_LEN
-#include "thr_lock.h"            // thr_lock_type
+#include "mysql/strings/m_ctype.h"
 #include "typelib.h"
 
 class Alter_info;
@@ -453,7 +453,7 @@ enum class SelectExecutedIn : bool { kPrimaryEngine, kSecondaryEngine };
 /*
   Handler supports FULLTEXT hints
 */
-#define HA_CAN_FULLTEXT_HINTS (1LL << 43)
+#define   HA_CAN_FULLTEXT_HINTS (1LL << 43)
 
 /**
   Storage engine doesn't support LOCK TABLE ... READ LOCAL locks
@@ -461,7 +461,7 @@ enum class SelectExecutedIn : bool { kPrimaryEngine, kSecondaryEngine };
   them to LOCK TABLE ... READ locks, for example, because it doesn't
   use THR_LOCK locks at all.
 */
-#define HA_NO_READ_LOCAL_LOCK (1LL << 44)
+#define       HA_NO_READ_LOCAL_LOCK (1LL << 44)
 
 /**
   A storage engine is compatible with the attachable transaction requirements
@@ -474,12 +474,12 @@ enum class SelectExecutedIn : bool { kPrimaryEngine, kSecondaryEngine };
     - or SE completely ignores THD::ha_data and close_connection like MyISAM
       does.
 */
-#define HA_ATTACHABLE_TRX_COMPATIBLE (1LL << 45)
+#define     HA_ATTACHABLE_TRX_COMPATIBLE (1LL << 45)
 
 /**
   Handler supports Generated Columns
 */
-#define HA_GENERATED_COLUMNS (1LL << 46)
+#define       HA_GENERATED_COLUMNS     (1LL << 46)
 
 /**
   Supports index on virtual generated column

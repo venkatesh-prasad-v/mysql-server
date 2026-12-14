@@ -75,7 +75,7 @@ enum enum_explain_filename_mode {
   EXPLAIN_PARTITIONS_AS_COMMENT
 };
 
-/* Flags for conversion functions. */
+/* Flags for conversion functions. Aditya */
 static const uint FN_FROM_IS_TMP = 1 << 0;
 static const uint FN_TO_IS_TMP = 1 << 1;
 static const uint FN_IS_TMP = FN_FROM_IS_TMP | FN_TO_IS_TMP;

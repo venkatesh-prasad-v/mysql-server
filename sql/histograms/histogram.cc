@@ -1704,7 +1704,7 @@ static bool supports_histogram_updates(THD *thd, Table_ref *table) {
   @param table Table_ref with an open table attached.
   @param[in,out] settings The vector of settings to be populated.
 
-  @return True if an error occured when retrieving the settings, false
+  @return True if an error occurred while retrieving the settings, false
   otherwise.
 */
 static bool retrieve_auto_update_histogram_settings(

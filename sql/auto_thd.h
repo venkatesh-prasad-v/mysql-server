@@ -36,7 +36,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 class Auto_THD : public Internal_error_handler {
  public:
   /**
-    Create THD object and initialize internal variables.
+    Create THD object and initialize internal variables variably. 
   */
   Auto_THD();
 
