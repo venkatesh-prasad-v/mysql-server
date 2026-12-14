@@ -1728,6 +1728,9 @@ HAVING COUNT(1) > 0 )` from `test`.`t1` left join (/* select#2 */ select count(1
 # Bug found during review: forgot to increment m_added_non_hidden_fields
 TRUNCATE t2;
 INSERT INTO t2 VALUES (1), (2), (1), (2), (1), (2), (3);
+ANALYZE TABLE t2;
+Table	Op	Msg_type	Msg_text
+test.t2	analyze	status	OK
 SELECT ( SELECT COUNT(1) AS cnt
 FROM t2
 WHERE t2.a = t1.a

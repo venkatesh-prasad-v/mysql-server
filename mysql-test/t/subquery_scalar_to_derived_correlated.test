@@ -1129,6 +1129,7 @@ eval EXPLAIN $query;
 --echo # Bug found during review: forgot to increment m_added_non_hidden_fields
 TRUNCATE t2;
 INSERT INTO t2 VALUES (1), (2), (1), (2), (1), (2), (3);
+ANALYZE TABLE t2;
 let $query=
 SELECT ( SELECT COUNT(1) AS cnt
          FROM t2
