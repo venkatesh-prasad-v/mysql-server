@@ -11,9 +11,9 @@
 
 ### Merge across versions
 
-<!-- Target the oldest applicable version: 8.4, 9.7, or trunk.
-     A maintainer comments /integrate after review and OCA verification.
-     The fixed pipeline tests every affected version before merging forward
+<!-- Target the oldest applicable version: 8.0, 8.4, 9.7, or trunk.
+     A maintainer comments /integrate after OCA verification.
+     Demo mode skips version CI. Changes merge forward
      through trunk. No propagation metadata is needed. Conflicts fail the run. -->
 
 ### How was it tested?

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from scripts.ce_merge.git import PublicGraph
 from scripts.ce_merge.pipeline import prepare, publish
-from scripts.ce_merge.policy import Blocked
+from scripts.ce_merge.policy import Blocked, load
 from scripts.ce_merge.tests.fixtures import Repo, FakeGitHub, POLICY
 
 
@@ -84,6 +84,45 @@ class PipelineTests(unittest.TestCase):
                              [self.repo.base, previous])
             self.assertEqual(self.remote_git('rev-parse', actual + '^{tree}'), step['tree'])
             previous = actual
+
+    def use_deployment_policy(self, target):
+        root = Path(__file__).resolve().parents[3]
+        self.policy = load(root / '.github/ce-merge-policy.json')
+        self.policy['repository'] = POLICY['repository']
+        self.assertEqual(self.policy['branches'], ['8.0', '8.4', '9.7', 'trunk'])
+        self.api.pulls[1]['base']['ref'] = target
+
+    def test_80_publishes_all_four_tested_versions(self):
+        self.use_deployment_policy('8.0')
+        for branch in self.policy['branches'][:-1]:
+            self.remote_git('update-ref', 'refs/heads/' + branch, self.repo.base)
+        plan = self.plan()
+        self.assertEqual([s['branch'] for s in plan['steps']], self.policy['branches'])
+        self.assertEqual(plan['steps'][0]['suites'], self.policy['ci_suites']['8.0'])
+        publish(self.api, self.policy, plan, self.directory)
+        previous = self.head
+        for step in plan['steps']:
+            actual = self.api.branch(step['branch'])
+            self.assertEqual(actual, step['after'])
+            self.assertEqual(self.remote_git('rev-parse', actual + '^2'), previous)
+            previous = actual
+
+    def test_84_does_not_require_or_publish_80(self):
+        self.use_deployment_policy('8.4')
+        for branch in ('8.4', '9.7'):
+            self.remote_git('update-ref', 'refs/heads/' + branch, self.repo.base)
+        plan = self.plan()
+        self.assertEqual([s['branch'] for s in plan['steps']], ['8.4', '9.7', 'trunk'])
+        publish(self.api, self.policy, plan, self.directory)
+        self.assertEqual(self.remote_git('branch', '--list', '8.0'), '')
+
+    def test_80_requires_forward_merged_baseline(self):
+        self.use_deployment_policy('8.0')
+        for branch in ('8.4', '9.7'):
+            self.remote_git('update-ref', 'refs/heads/' + branch, self.repo.base)
+        self.remote_git('update-ref', 'refs/heads/8.0', self.head)
+        with self.assertRaisesRegex(Blocked, 'forward merging'):
+            self.plan()
 
     def test_moved_target_stops_before_first_merge(self):
         plan = self.plan()

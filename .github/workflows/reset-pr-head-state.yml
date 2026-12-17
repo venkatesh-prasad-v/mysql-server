@@ -3,7 +3,7 @@ name: Reset PR Head State
 
 on:
   pull_request_target:
-    branches: ['8.4', '9.7', trunk]
+    branches: ['8.0', '8.4', '9.7', trunk]
     types: [opened, reopened, synchronize]
 
 permissions: {}

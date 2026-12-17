@@ -67,9 +67,7 @@ scripts/ci/mtr.sh --suite=innodb     # pass MTR args straight through
 
 Push your branch to a personal fork or, if you have push access, to this repository.
 Both use the same contribution checks. Select the oldest applicable supported
-branch as the PR **base**. The published CE policy lists supported targets; the
-checked-in fork configuration uses `8.4`, `9.7`, and `trunk` with MTR rehearsal coverage. A fix needed in an LTS
-and Innovation starts at that LTS. The
+branch as the PR **base**. Supported targets are `8.0`, `8.4`, `9.7`, and `trunk`. The
 [pull request template](.github/PULL_REQUEST_TEMPLATE.md) prompts for the few
 things reviewers always need. On open, CI automatically:
 
@@ -82,13 +80,14 @@ CI reports completion or actionable failures after the build and MTR run finish.
 
 ## Merge changes across versions
 
-Target the oldest applicable version: `8.4`, `9.7`, or `trunk`.
+Target the oldest applicable version: `8.0`, `8.4`, `9.7`, or `trunk`.
 A collaborator with Write access or higher comments `/integrate` on an
 open PR. During pipeline iteration, reviewer approval is optional. The
 collaborator who applied `OCA Verified` must also have Write access or higher.
-One Actions pipeline prepares the complete forward chain, runs the full build,
-MTR, unit, and format jobs for every affected version, then publishes the tested
-commits in one atomic push. The original contributor commits are preserved in
+The demo integration workflow prepares the forward chain and publishes it
+in one atomic push. Per-version integration CI is temporarily skipped.
+The ordinary PR build, MTR and formatting checks remain enabled.
+The original contributor commits are preserved in
 the target branch and carried forward through trunk.
 
 For a conflict on a later version, prepare a resolution PR and

@@ -2,7 +2,7 @@
 name: PR Build
 on:
   pull_request:
-    branches: ['8.4', '9.7', trunk]
+    branches: ['8.0', '8.4', '9.7', trunk]
     paths-ignore: ["Docs/**", "README", "README.md", "CONTRIBUTING.md"]
 
 permissions: {}

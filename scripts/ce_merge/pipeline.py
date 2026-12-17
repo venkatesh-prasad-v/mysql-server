@@ -118,12 +118,12 @@ def prepare(github, policy, number, directory, actor, resolution_numbers=()):
     pr_heads = {number: pr['head']['sha']}
     pr_heads.update((resolution['number'], resolution['head']) for resolution in resolutions.values())
     with PublicGraph(policy) as graph:
-        heads = {b: sha(github.branch(b)) for b in chain}
+        heads = {b: sha(github.branch(b)) for b in affected}
         refs = {f'refs/pull/{pr_number}/head': head for pr_number, head in pr_heads.items()}
         graph.fetch([*heads.values(), *refs])
         for ref, head in refs.items():
             require(graph.run('rev-parse', graph.cache_ref(ref)) == head, 'A PR changed while preparing')
-        for lower, higher in zip(chain, chain[1:]):
+        for lower, higher in zip(affected, affected[1:]):
             require(graph.ancestor(heads[lower], heads[higher]), 'Version branches need forward merging first')
         steps = [{'branch': b, 'base_sha': heads[b]} for b in affected]
         build_candidates(graph, github, number, pr['head']['sha'], steps, resolutions, directory)

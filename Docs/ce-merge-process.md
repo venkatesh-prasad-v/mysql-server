@@ -5,7 +5,7 @@ open PR. During pipeline iteration, approval is optional for source and
 conflict-resolution PRs. Unresolved review conversations and change requests
 from collaborators with Write access or higher still block integration.
 The collaborator who applied `OCA Verified` must also have Write access or higher.
-The PR must target `8.4`, `9.7`, or `trunk`. Target the oldest applicable version;
+The PR must target `8.0`, `8.4`, `9.7`, or `trunk`. Target the oldest applicable version;
 the pipeline always continues through trunk.
 
 One GitHub Actions run does three things:
@@ -14,18 +14,37 @@ One GitHub Actions run does three things:
    candidates for the source version and every later version. A conflict fails
    this job before any version branch changes.
 2. **Demo check:** acknowledge each affected version and report that CI was
-   skipped. Revert the demo commit to restore build, MTR, unit, and formatting
+   skipped. Restore build, MTR, unit, and formatting
    checks before using this workflow for regular integration.
 3. **Publish:** preserve the original PR commits in a merge commit on the
    target branch, then carry that commit through the newer branches. Push the
-   exact tested commits in one atomic Git transaction. Each update requires the
+   prepared commits in one atomic Git transaction. Each update requires the
    branch tip used for testing. The source PR receives links to the published
    commits. GitHub can mark the PR merged once its head is reachable from the
    target branch.
 
-For a PR targeting `8.4`, the tests cover `8.4`, `9.7`, and `trunk`. A PR targeting
-`9.7` tests `9.7` and `trunk`. A PR targeting `trunk` tests only trunk.
-The source PR receives a link to the pipeline run; Actions shows progress and failures.
+| PR target | Versions prepared and published atomically |
+| --- | --- |
+| `8.0` | `8.0` → `8.4` → `9.7` → `trunk` |
+| `8.4` | `8.4` → `9.7` → `trunk` |
+| `9.7` | `9.7` → `trunk` |
+| `trunk` | `trunk` |
+
+PR checks read the MTR profile from the target branch's trusted merge policy.
+The integration plan uses the default branch's policy for each candidate. Keep both
+copies aligned. The 8.0 and 8.4 profiles exclude the newer
+`component_connection_control`, `jdv` and `router` suites.
+The source PR links to the workflow run, where Actions shows progress and failures.
+
+## Enabling 8.0 on a fork
+
+Create the protected `8.0` branch from the reviewed 8.0 baseline and install
+the trusted PR workflows, merge policy and executable `scripts/ci` helpers
+on that branch. The version jobs read those helpers from the target base.
+Merge the baseline forward through 8.4, 9.7 and trunk, resolving differences
+without replacing newer version-specific code. Verify each adjacent pair
+with `git merge-base --is-ancestor <older> <newer>` before integrating an
+8.0 PR. A PR targeting a newer version only checks its own forward chain.
 
 ## No persistent coordinator
 

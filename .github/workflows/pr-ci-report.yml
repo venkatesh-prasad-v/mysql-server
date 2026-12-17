@@ -24,6 +24,7 @@ jobs:
       ready: ${{ steps.resolve.outputs.ready }}
       pr_number: ${{ steps.resolve.outputs.pr_number }}
       head_sha: ${{ steps.resolve.outputs.head_sha }}
+      base_ref: ${{ steps.resolve.outputs.base_ref }}
       classification: ${{ steps.resolve.outputs.classification }}
       run_attempt: ${{ steps.resolve.outputs.run_attempt }}
       run_id: ${{ steps.resolve.outputs.run_id }}
@@ -114,9 +115,10 @@ jobs:
               return;
             }
 
+            const supportedBases = ['8.0', '8.4', '9.7', 'trunk'];
             const matchesPull = (pull) => (
               pull?.state === 'open' &&
-              pull?.base?.ref === 'trunk' &&
+              supportedBases.includes(pull?.base?.ref) &&
               String(pull?.base?.repo?.id) === String(sourceRepository.id) &&
               String(pull?.base?.repo?.full_name).toLowerCase() === expectedRepository.toLowerCase() &&
               String(pull?.head?.repo?.id) === String(run.head_repository.id) &&
@@ -131,7 +133,6 @@ jobs:
             const candidates = await github.paginate(github.rest.pulls.list, {
               ...context.repo,
               state: 'open',
-              base: 'trunk',
               head: `${headOwner}:${headBranch}`,
               per_page: 100,
             });
@@ -141,7 +142,14 @@ jobs:
               return;
             }
 
+            const baseRef = matchingPulls[0].base.ref;
             const pullNumber = Number(matchingPulls[0].number);
+            if (run.pull_requests?.length && !run.pull_requests.some(
+              (pr) => pr.number === pullNumber && pr.base?.ref === baseRef
+            )) {
+              core.warning('The source run belongs to a different pull request or base.');
+              return;
+            }
             if (!Number.isSafeInteger(pullNumber) || pullNumber <= 0) {
               core.warning('Ignoring a source run with an invalid pull request number.');
               return;
@@ -150,7 +158,7 @@ jobs:
               ...context.repo,
               pull_number: pullNumber,
             });
-            if (!matchesPull(pull)) {
+            if (!matchesPull(pull) || pull.base.ref !== baseRef) {
               core.warning('The pull request changed while its source run was being resolved.');
               return;
             }
@@ -231,7 +239,7 @@ jobs:
               ...context.repo,
               pull_number: pullNumber,
             });
-            if (!matchesPull(currentPull)) {
+            if (!matchesPull(currentPull) || currentPull.base.ref !== baseRef) {
               core.warning('The pull request changed before the result was finalized.');
               return;
             }
@@ -241,6 +249,7 @@ jobs:
             }
             core.setOutput('pr_number', String(pullNumber));
             core.setOutput('head_sha', headSha);
+            core.setOutput('base_ref', baseRef);
             core.setOutput('classification', result);
             core.setOutput('run_attempt', String(runAttempt));
             core.setOutput('run_id', String(runId));
@@ -265,6 +274,7 @@ jobs:
       - name: Publish status and labels
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          SOURCE_BASE_REF: ${{ needs.resolve.outputs.base_ref }}
           SOURCE_HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
           SOURCE_PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           SOURCE_RESULT: ${{ needs.resolve.outputs.classification }}
@@ -427,7 +437,7 @@ jobs:
 
             const matchesPull = (pull) => (
               pull?.state === 'open' &&
-              pull?.base?.ref === 'trunk' &&
+              pull?.base?.ref === process.env.SOURCE_BASE_REF &&
               String(pull?.base?.repo?.id) === String(sourceRepository.id) &&
               String(pull?.base?.repo?.full_name).toLowerCase() === expectedRepository.toLowerCase() &&
               String(pull?.head?.repo?.id) === String(run.head_repository?.id) &&
