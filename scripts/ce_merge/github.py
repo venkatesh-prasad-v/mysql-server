@@ -5,7 +5,6 @@ import http.client
 import json
 import logging
 import os
-import subprocess
 import time
 import urllib.error
 import urllib.parse
@@ -19,13 +18,6 @@ def authorization_identity(pr):
     digest = hashlib.sha256(json.dumps([pr["base"]["ref"], pr["head"]["sha"],
                                        pr.get("body") or ""]).encode()).hexdigest()
     return f'{pr["number"]}:{digest}'
-
-
-def integration_body(operation, original, detail=''):
-    return (f'Original PR: #{original}\nMerge operation: {operation}\n\n'
-            'Version testing passed before this integration PR was opened. '
-            'The bot revalidates reviewed source/resolution content and test evidence before merging. '
-            'Separate approval of this generated PR is not required by the configured bot policy.\n\n' + detail)
 
 
 class GitHub:
@@ -100,12 +92,11 @@ class GitHub:
         return self.repo("/branches/" + urllib.parse.quote(branch, safe=""))["commit"]["sha"]
 
     def can_integrate(self, login):
-        return login in self.policy["maintainers"] and self.repo(
-            "/collaborators/" + urllib.parse.quote(login, safe="") + "/permission")["permission"] in (
-                "admin", "maintain", "write")
+        access = self.repo("/collaborators/" + urllib.parse.quote(login, safe="") + "/permission")
+        return access.get("role_name") in ("write", "maintain", "admin")
 
     def reviewed(self, pr, require_approval=True):
-        """Source/resolution reviews are exact-head; generated PRs still honor objections."""
+        """Check approval of the current PR head and outstanding review objections."""
         head = sha(pr['head']['sha'])
         owner, name = self.policy["repository"].split("/")
         cursor = None
@@ -128,9 +119,7 @@ class GitHub:
         for login, review in latest.items():
             if review["state"] not in ("APPROVED", "CHANGES_REQUESTED"):
                 continue
-            access = self.repo("/collaborators/" + urllib.parse.quote(login, safe="") + "/permission")
-            # Personal-repository collaborators have the Write role.
-            if access.get("role_name") not in ("write", "maintain", "admin"):
+            if not self.can_integrate(login):
                 continue
             require(review["state"] != "CHANGES_REQUESTED", "A reviewer with Write, Maintain, or Admin access has requested changes")
             approved |= review["commit_id"] == head
@@ -180,48 +169,3 @@ class GitHub:
         if path:
             with open(path, "a") as stream:
                 stream.write(text + "\n\n")
-
-    def advisory_label(self, pr, ready):
-        present = any(label["name"] == "Integrate" for label in pr.get("labels", []))
-        if ready and not present:
-            self.repo(f'/issues/{pr["number"]}/labels', "POST", {"labels": ["Integrate"]})
-        elif present and not ready:
-            self.repo(f'/issues/{pr["number"]}/labels/Integrate', "DELETE")
-
-    def close_pr(self, pr):
-        if pr["state"] == "open":
-            self.repo(f'/pulls/{pr["number"]}', "PATCH", {"state": "closed"})
-
-    def merge_pr(self, number, head, method, message, generated=False):
-        """One attempt only. The journal reconciles GitHub's merged state afterward."""
-        require(method in ("squash", "merge"), "Unsupported merge method")
-        require(not generated or method == 'merge', 'Review exception is only for generated merge PRs')
-        env = dict(os.environ, GH_TOKEN=self.token(), GH_HOST="github.com",
-                   GH_PROMPT_DISABLED="1")
-        # --admin suppresses gh's local BLOCKED-state refusal for the configured
-        # PR-only review exception. It grants no server permissions: quality and
-        # history rules have no bot exception. Never use it for the source PR.
-        subject, _, body = message.partition('\n')
-        try:
-            result = subprocess.run(
-                ["gh", "pr", "merge", str(int(number)), "--repo", self.policy["repository"],
-                 "--" + method, *(['--admin'] if generated else []), "--match-head-commit", sha(head),
-                 '--subject', subject, '--body-file', '-'],
-                env=env, input=body.lstrip('\n').encode(), stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, timeout=120)
-        except (OSError, subprocess.TimeoutExpired):
-            raise Blocked("GitHub merge interrupted; reconcile before retrying") from None
-        require(result.returncode == 0, "GitHub merge was not confirmed; reconcile before retrying")
-
-    def bot_pr(self, operation, index, base, original, detail=""):
-        """Deterministic names and lookup make retry after create-PR failure safe."""
-        branch = f"merge/{operation}/{index}"
-        owner = self.policy["repository"].split("/")[0]
-        pulls = self.repo("/pulls?state=all&head=" + urllib.parse.quote(owner + ":" + branch, safe=""))
-        require(len(pulls) <= 1, "Ambiguous generated PR")
-        if pulls:
-            return pulls[0]["number"]
-        return self.repo("/pulls", "POST", {
-            "title": f"Merge #{original} into {base}", "head": branch,
-            "base": base, "body": integration_body(operation, original, detail)
-        })["number"]

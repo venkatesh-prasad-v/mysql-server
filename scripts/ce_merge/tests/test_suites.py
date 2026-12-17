@@ -1,4 +1,5 @@
 # Copyright (c) 2026, Oracle and/or its affiliates.
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -6,6 +7,7 @@ import sys
 import tempfile
 import unittest
 
+from scripts.ce_merge.pipeline import SUITES
 from scripts.ci.verify_suites import verify_suites
 
 
@@ -14,14 +16,14 @@ ROOT = Path(__file__).resolve().parents[3]
 
 class SuiteTests(unittest.TestCase):
     def test_workflow_suites_match_public_mtr_and_exist(self):
-        def suites(name):
-            text = (ROOT / ".github/workflows" / name).read_text()
-            values = re.findall(r"^\s+suites: ([^\n]+)$", text, re.MULTILINE)
-            self.assertEqual(len(values), 4)
-            return values
-
-        configured = suites("mtr.yml")
-        for value in configured:
+        workflow = (ROOT / ".github/workflows/mtr.yml").read_text()
+        defaults = dict(re.findall(r"- shard: (\w+)\s+suites: ([^\n]+)", workflow))
+        self.assertEqual(defaults, SUITES)
+        version = dict(re.findall(r"^MYSQL_VERSION_(MAJOR|MINOR)=(\d+)$",
+                                  (ROOT / "MYSQL_VERSION").read_text(), re.MULTILINE))
+        series = f"{version['MAJOR']}.{version['MINOR']}"
+        policy = json.loads((ROOT / ".github/ce-merge-policy.json").read_text())
+        for value in policy["ci_suites"].get(series, defaults).values():
             with self.subTest(suites=value):
                 verify_suites(ROOT, value)
 
