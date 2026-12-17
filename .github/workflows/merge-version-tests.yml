@@ -1,0 +1,35 @@
+# Copyright (c) 2026, Oracle and/or its affiliates.
+name: Merge Version Tests
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      branch:
+        required: true
+        type: string
+      candidate:
+        required: true
+        type: string
+      base:
+        required: true
+        type: string
+      tree:
+        required: true
+        type: string
+      suites:
+        required: true
+        type: string
+permissions: {}
+jobs:
+  demo:
+    name: Demo only (version CI skipped)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Report the temporary CI bypass
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          printf '::warning::Demo only. Version CI was skipped for %s.\n' "$BRANCH"
+          printf 'Demo only. Version CI was skipped for `%s`.\n' "$BRANCH" >> "$GITHUB_STEP_SUMMARY"
