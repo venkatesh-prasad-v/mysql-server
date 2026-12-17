@@ -14728,6 +14728,7 @@ bool create_native_table_for_pfs(const Plugin_table *t) {
 
   THD *thd = current_thd;
   assert(thd);
+  // this line in 9.7 will cause conflict in trunk
   return do_create_native_table_for_pfs(thd, t);
 }
 
