@@ -2,7 +2,7 @@
 name: MTR
 on:
   pull_request:
-    branches: ['8.4', '9.7', trunk]
+    branches: ['8.0', '8.4', '9.7', trunk]
     paths-ignore: ["Docs/**", "README", "README.md", "CONTRIBUTING.md"]
 
 permissions: {}
@@ -57,7 +57,10 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
           persist-credentials: false
-          sparse-checkout: scripts/ci
+          sparse-checkout: |
+            scripts/ci
+            .github/ce-merge-policy.json
+          sparse-checkout-cone-mode: false
           path: trusted
       - name: Verify PR merge commit
         working-directory: source
@@ -72,12 +75,21 @@ jobs:
           test "$(git -C ../trusted rev-parse HEAD)" = "$EXPECTED_BASE"
       - name: Verify MTR suites
         working-directory: source
+        id: suites
         env:
-          MTR_SUITES: ${{ matrix.suites }}
-        run: ':'
+          TARGET_BRANCH: ${{ github.base_ref }}
+          SHARD: ${{ matrix.shard }}
+          DEFAULT_SUITES: ${{ matrix.suites }}
+        run: |
+          suites=$(jq -er --arg branch "$TARGET_BRANCH" --arg shard "$SHARD" \
+            --arg fallback "$DEFAULT_SUITES" \
+            'if .ci_suites[$branch] then .ci_suites[$branch][$shard] else $fallback end' \
+            ../trusted/.github/ce-merge-policy.json)
+          python3 ../trusted/scripts/ci/verify_suites.py --suites="$suites"
+          echo "names=$suites" >> "$GITHUB_OUTPUT"
       - name: Install toolchain
         working-directory: source
-        run: ':'
+        run: ../trusted/scripts/ci/bootstrap.sh
       # Fork revisions can poison PR-scoped caches. Restore only for trusted,
       # same-repository branches, and never save data from this PR workflow.
       - name: Restore Boost cache
@@ -101,20 +113,20 @@ jobs:
           df -h .
       - name: Build
         working-directory: source
-        run: ':'
+        run: ../trusted/scripts/ci/build.sh debug
       - name: Show ccache stats
         if: always()
         working-directory: source
-        run: ':'
+        run: ccache --show-stats
       - name: Run MTR
         working-directory: source
         env:
-          MTR_SUITES: ${{ matrix.suites }}
-        run: ':'
+          MTR_SUITES: ${{ steps.suites.outputs.names }}
+        run: ../trusted/scripts/ci/run_mtr.sh
       - name: Run unit tests
         if: ${{ matrix.run_unit_tests }}
         working-directory: source
-        run: ':'
+        run: ../trusted/scripts/ci/run_unit_tests.sh
       - name: Publish test report
         if: ${{ always() }}
         # The privileged reporter never downloads or executes this untrusted artifact.

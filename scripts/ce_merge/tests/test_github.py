@@ -18,7 +18,7 @@ class ReviewTests(unittest.TestCase):
         self.role = "maintain"
         self.reviews = [{"user": {"login": "owner"}, "state": "APPROVED", "commit_id": "b" * 40}]
         self.events = [{"event": "labeled", "label": {"name": "OCA Verified"}, "actor": {"login": "owner"}}]
-        self.api = GitHub({"repository": "org/ce", "maintainers": ["owner"], "oca_label": "OCA Verified"})
+        self.api = GitHub({"repository": "org/ce", "oca_label": "OCA Verified"})
         self.api.repo = self.repo
         self.api.pages = lambda suffix: self.reviews if suffix.endswith("/reviews") else self.events
         self.api.request = self.request
@@ -114,21 +114,21 @@ class ReviewTests(unittest.TestCase):
         self.role, self.permission = "admin", "admin"
         self.api.reviewed(self.pr)
 
-    def test_write_collaborator_review_passes_without_integration_permission(self):
-        self.role = "write"
-        self.api.policy["maintainers"] = ["someone-else"]
-        self.api.reviewed(self.pr)
-        self.assertFalse(self.api.can_integrate("owner"))
+    def test_integration_requires_write_access_or_higher(self):
+        for role in ("write", "maintain", "admin"):
+            self.role = role
+            with self.subTest(role=role):
+                self.assertTrue(self.api.can_integrate("collaborator"))
+        for role in ("triage", "read", "none", None):
+            self.role = role
+            with self.subTest(role=role):
+                self.assertFalse(self.api.can_integrate("collaborator"))
 
     def test_read_only_or_missing_role_cannot_approve(self):
         for role in ("triage", "read", "none", None):
             self.role = role
             with self.subTest(role=role), self.assertRaises(Blocked):
                 self.api.reviewed(self.pr)
-
-    def test_approval_does_not_require_integration_allowlist_membership(self):
-        self.api.policy["maintainers"] = ["someone-else"]
-        self.api.reviewed(self.pr)
 
     def test_current_role_is_rechecked(self):
         self.api.reviewed(self.pr)
@@ -153,10 +153,13 @@ class ReviewTests(unittest.TestCase):
         self.api.reviewed(self.pr)
 
     def test_oca_label_requires_latest_trusted_verification(self):
-        self.events[0]["actor"]["login"] = "contributor"
+        self.events[0]["actor"]["login"] = "collaborator"
+        self.role = "write"
+        self.api.oca(self.pr)
+        self.role = "read"
         with self.assertRaises(Blocked):
             self.api.oca(self.pr)
-        self.events[0]["actor"]["login"] = "owner"
+        self.role = "write"
         self.events.append(dict(self.events[0], event="unlabeled"))
         with self.assertRaises(Blocked):
             self.api.oca(self.pr)
@@ -211,56 +214,6 @@ class IdentityAndReportingTests(unittest.TestCase):
         self.api.pages.return_value = [{"id": 2, "body": body, "user": {"id": 42}}]
         self.api.comment(self.pr, "operation:test", "Complete")
         self.api.repo.assert_not_called()
-
-    def test_native_merge_uses_exact_head_and_explicit_method_without_bypass(self):
-        self.api.token = lambda: 'test-secret'
-        for method in ('squash', 'merge'):
-            with self.subTest(method=method), patch('scripts.ce_merge.github.subprocess.run') as run:
-                run.return_value.returncode = 0
-                self.api.merge_pr(12, 'b' * 40, method, 'Reviewed title\n\nCo-authored-by: Person <person@example.com>')
-                command = run.call_args.args[0]
-                self.assertEqual(command[:4], ['gh', 'pr', 'merge', '12'])
-                self.assertIn('--' + method, command)
-                self.assertIn('--match-head-commit', command)
-                self.assertIn('b' * 40, command)
-                self.assertNotIn('--admin', command)
-                self.assertNotIn('--auto', command)
-                self.assertNotIn('test-secret', command)
-                self.assertEqual(run.call_args.kwargs['env']['GH_TOKEN'], 'test-secret')
-                self.assertIn(b'Co-authored-by:', run.call_args.kwargs['input'])
-
-    def test_merge_failure_is_never_blindly_retried(self):
-        self.api.token = lambda: 'test-secret'
-        for result in (1, TimeoutError('lost connection')):
-            with self.subTest(result=result), patch('scripts.ce_merge.github.subprocess.run') as run:
-                if isinstance(result, Exception):
-                    run.side_effect = result
-                else:
-                    run.return_value.returncode = result
-                with self.assertRaises((Blocked, TimeoutError)):
-                    self.api.merge_pr(12, 'b' * 40, 'merge', 'Reviewed title')
-                run.assert_called_once()
-
-    def test_only_generated_merge_prs_use_the_explicit_review_exception(self):
-        self.api.token = lambda: 'test-secret'
-        with patch('scripts.ce_merge.github.subprocess.run') as run:
-            run.return_value.returncode = 0
-            self.api.merge_pr(12, 'b' * 40, 'merge', 'Tested integration', generated=True)
-            self.assertIn('--admin', run.call_args.args[0])
-            self.assertIn('--match-head-commit', run.call_args.args[0])
-            self.assertNotIn('--auto', run.call_args.args[0])
-        with self.assertRaises(Blocked):
-            self.api.merge_pr(12, 'b' * 40, 'squash', 'Original PR', generated=True)
-
-    def test_existing_generated_pr_is_reused_without_any_write(self):
-        def repo(path, method="GET", data=None):
-            self.assertEqual(method, "GET")
-            if path.startswith("/git/matching-refs/"):
-                return [{"ref": "refs/heads/merge/test/1", "object": {"sha": "b" * 40}}]
-            self.assertTrue(path.startswith("/pulls?state=all&head="))
-            return [{"number": 2}]
-        self.api.repo.side_effect = repo
-        self.assertEqual(self.api.bot_pr("test", 1, "trunk", 1), 2)
 
 
 if __name__ == "__main__":

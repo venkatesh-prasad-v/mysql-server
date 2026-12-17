@@ -2,7 +2,7 @@
 name: PR Build
 on:
   pull_request:
-    branches: ['8.4', '9.7', trunk]
+    branches: ['8.0', '8.4', '9.7', trunk]
     paths-ignore: ["Docs/**", "README", "README.md", "CONTRIBUTING.md"]
 
 permissions: {}
@@ -54,7 +54,7 @@ jobs:
           test "$(git -C ../trusted rev-parse HEAD)" = "$EXPECTED_BASE"
       - name: Install toolchain
         working-directory: source
-        run: ':'
+        run: ../trusted/scripts/ci/bootstrap.sh
       # Fork revisions can poison PR-scoped caches. Restore only for trusted,
       # same-repository branches, and never save data from this PR workflow.
       - name: Restore Boost cache
@@ -78,8 +78,8 @@ jobs:
           df -h .
       - name: Build
         working-directory: source
-        run: ':'
+        run: ../trusted/scripts/ci/build.sh debug
       - name: Show ccache stats
         if: always()
         working-directory: source
-        run: ':'
+        run: ccache --show-stats

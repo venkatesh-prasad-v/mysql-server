@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.ce_merge.git import PublicGraph
-from scripts.ce_merge.tests.test_coordinator import Repo
+from scripts.ce_merge.tests.fixtures import Repo
 
 
 class PublicFetchCacheTests(unittest.TestCase):

@@ -24,9 +24,8 @@ jobs:
       ready: ${{ steps.resolve.outputs.ready }}
       pr_number: ${{ steps.resolve.outputs.pr_number }}
       head_sha: ${{ steps.resolve.outputs.head_sha }}
+      base_ref: ${{ steps.resolve.outputs.base_ref }}
       classification: ${{ steps.resolve.outputs.classification }}
-      mtr_test: ${{ steps.resolve.outputs.mtr_test }}
-      untrusted_reason: ${{ steps.resolve.outputs.untrusted_reason }}
       run_attempt: ${{ steps.resolve.outputs.run_attempt }}
       run_id: ${{ steps.resolve.outputs.run_id }}
       workflow_key: ${{ steps.resolve.outputs.workflow_key }}
@@ -75,8 +74,8 @@ jobs:
               }],
             ]);
 
+            const config = configurations.get(run?.name);
             const runPath = String(run?.path || '').split('@', 1)[0];
-            const config = [...configurations.values()].find((value) => value.path === runPath);
             const headSha = String(run?.head_sha || '').toLowerCase();
             const headBranch = run?.head_branch;
             const headOwner = run?.head_repository?.owner?.login;
@@ -110,15 +109,16 @@ jobs:
             if (
               String(workflow.id) !== String(run.workflow_id) ||
               workflow.path !== config.path ||
-              configurations.get(workflow.name)?.path !== config.path
+              workflow.name !== run.name
             ) {
               core.warning('Ignoring a source run that is not the expected repository workflow.');
               return;
             }
 
+            const supportedBases = ['8.0', '8.4', '9.7', 'trunk'];
             const matchesPull = (pull) => (
               pull?.state === 'open' &&
-              pull?.base?.ref === 'trunk' &&
+              supportedBases.includes(pull?.base?.ref) &&
               String(pull?.base?.repo?.id) === String(sourceRepository.id) &&
               String(pull?.base?.repo?.full_name).toLowerCase() === expectedRepository.toLowerCase() &&
               String(pull?.head?.repo?.id) === String(run.head_repository.id) &&
@@ -133,7 +133,6 @@ jobs:
             const candidates = await github.paginate(github.rest.pulls.list, {
               ...context.repo,
               state: 'open',
-              base: 'trunk',
               head: `${headOwner}:${headBranch}`,
               per_page: 100,
             });
@@ -143,7 +142,14 @@ jobs:
               return;
             }
 
+            const baseRef = matchingPulls[0].base.ref;
             const pullNumber = Number(matchingPulls[0].number);
+            if (run.pull_requests?.length && !run.pull_requests.some(
+              (pr) => pr.number === pullNumber && pr.base?.ref === baseRef
+            )) {
+              core.warning('The source run belongs to a different pull request or base.');
+              return;
+            }
             if (!Number.isSafeInteger(pullNumber) || pullNumber <= 0) {
               core.warning('Ignoring a source run with an invalid pull request number.');
               return;
@@ -152,7 +158,7 @@ jobs:
               ...context.repo,
               pull_number: pullNumber,
             });
-            if (!matchesPull(pull)) {
+            if (!matchesPull(pull) || pull.base.ref !== baseRef) {
               core.warning('The pull request changed while its source run was being resolved.');
               return;
             }
@@ -162,13 +168,11 @@ jobs:
               pull_number: pullNumber,
               per_page: 100,
             });
-            const workflowEdited = files.some((file) => (
+            const workflowChanged = files.length >= 3000 || files.some((file) => (
               file.filename === config.path || file.previous_filename === config.path
             ));
-            const workflowChanged = files.length >= 3000 || workflowEdited;
 
             let result = 'error';
-            let mtrTest = '';
             if (run.conclusion === 'action_required') {
               result = 'pending';
             } else if (!workflowChanged) {
@@ -184,7 +188,6 @@ jobs:
                 },
               );
               const primaryConclusions = [];
-              const mtrSelections = new Set();
               let expectedLayout = true;
               for (const expected of config.primarySteps) {
                 const matchingJobs = jobs.filter((job) => (
@@ -207,23 +210,8 @@ jobs:
                   expectedLayout = false;
                   break;
                 }
-                const steps = latestJobs[0].steps || [];
-                let matchingSteps = steps.filter((step) => step.name === expected.step);
-                if (config.key === 'mtr' && expected.step === 'Run MTR') {
-                  const selected = steps.filter((step) =>
-                    /^Run MTR rehearsal \(main\.[A-Za-z0-9_-]+\)$/.test(step.name) &&
-                    step.conclusion !== 'skipped');
-                  if (selected.length === 1 && matchingSteps.length === 1 &&
-                      matchingSteps[0].conclusion === 'skipped') {
-                    mtrSelections.add(selected[0].name.slice('Run MTR rehearsal ('.length, -1));
-                    matchingSteps = selected;
-                  } else if (selected.length === 0) {
-                    mtrSelections.add('');
-                  } else {
-                    expectedLayout = false;
-                    break;
-                  }
-                }
+                const matchingSteps = (latestJobs[0].steps || [])
+                  .filter((step) => step.name === expected.step);
                 if (matchingSteps.length !== 1) {
                   expectedLayout = false;
                   break;
@@ -231,10 +219,6 @@ jobs:
                 primaryConclusions.push(matchingSteps[0].conclusion);
               }
 
-              // Mixed full/rehearsal shards or different selected tests cannot
-              // be combined by "Re-run failed jobs" into a successful result.
-              if (mtrSelections.size > 1) expectedLayout = false;
-              mtrTest = [...mtrSelections].find((value) => value) || '';
               if (
                 expectedLayout &&
                 run.conclusion === 'success' &&
@@ -255,26 +239,22 @@ jobs:
               ...context.repo,
               pull_number: pullNumber,
             });
-            if (!matchesPull(currentPull)) {
+            if (!matchesPull(currentPull) || currentPull.base.ref !== baseRef) {
               core.warning('The pull request changed before the result was finalized.');
               return;
             }
 
             if (workflowChanged) {
-              core.warning(workflowEdited
-                ? 'The pull request changes its source workflow; reporting an untrusted result.'
-                : 'The pull request file list is incomplete; workflow trust cannot be verified.');
+              core.warning('The pull request changes its source workflow; reporting an untrusted result.');
             }
             core.setOutput('pr_number', String(pullNumber));
             core.setOutput('head_sha', headSha);
+            core.setOutput('base_ref', baseRef);
             core.setOutput('classification', result);
-            core.setOutput('mtr_test', mtrTest);
-            core.setOutput('untrusted_reason', workflowEdited ? 'workflow_changed'
-              : files.length >= 3000 ? 'incomplete_file_list' : '');
             core.setOutput('run_attempt', String(runAttempt));
             core.setOutput('run_id', String(runId));
             core.setOutput('workflow_key', config.key);
-            core.setOutput('workflow_name', workflow.name);
+            core.setOutput('workflow_name', run.name);
             core.setOutput('ready', 'true');
 
   publish:
@@ -294,11 +274,10 @@ jobs:
       - name: Publish status and labels
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          SOURCE_BASE_REF: ${{ needs.resolve.outputs.base_ref }}
           SOURCE_HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
           SOURCE_PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           SOURCE_RESULT: ${{ needs.resolve.outputs.classification }}
-          SOURCE_MTR_TEST: ${{ needs.resolve.outputs.mtr_test }}
-          SOURCE_UNTRUSTED_REASON: ${{ needs.resolve.outputs.untrusted_reason }}
           SOURCE_RUN_ATTEMPT: ${{ needs.resolve.outputs.run_attempt }}
           SOURCE_RUN_ID: ${{ needs.resolve.outputs.run_id }}
           SOURCE_WORKFLOW_KEY: ${{ needs.resolve.outputs.workflow_key }}
@@ -355,7 +334,6 @@ jobs:
             const workflowName = process.env.SOURCE_WORKFLOW_NAME;
             const config = configurations.get(workflowName);
             const result = process.env.SOURCE_RESULT;
-            const mtrTest = process.env.SOURCE_MTR_TEST || '';
             const headSha = String(process.env.SOURCE_HEAD_SHA || '').toLowerCase();
             const pullNumber = Number(process.env.SOURCE_PR_NUMBER);
             const runAttempt = Number(process.env.SOURCE_RUN_ATTEMPT);
@@ -363,7 +341,6 @@ jobs:
             if (
               !config ||
               config.key !== process.env.SOURCE_WORKFLOW_KEY ||
-              (mtrTest && (config.key !== 'mtr' || !/^main\.[A-Za-z0-9_-]+$/.test(mtrTest))) ||
               !['success', 'failure', 'error', 'pending'].includes(result) ||
               !shaPattern.test(headSha) ||
               !Number.isSafeInteger(pullNumber) ||
@@ -382,6 +359,7 @@ jobs:
             });
             const runPath = String(run.path || '').split('@', 1)[0];
             if (
+              run.name !== workflowName ||
               run.event !== 'pull_request' ||
               run.status !== 'completed' ||
               Number(run.run_attempt) !== runAttempt ||
@@ -459,7 +437,7 @@ jobs:
 
             const matchesPull = (pull) => (
               pull?.state === 'open' &&
-              pull?.base?.ref === 'trunk' &&
+              pull?.base?.ref === process.env.SOURCE_BASE_REF &&
               String(pull?.base?.repo?.id) === String(sourceRepository.id) &&
               String(pull?.base?.repo?.full_name).toLowerCase() === expectedRepository.toLowerCase() &&
               String(pull?.head?.repo?.id) === String(run.head_repository?.id) &&
@@ -482,25 +460,12 @@ jobs:
               core.warning('A newer source run appeared before status publication; skipping it.');
               return;
             }
-            if (mtrTest) {
-              await github.rest.repos.createCommitStatus({
-                ...context.repo,
-                sha: headSha,
-                state: 'pending',
-                context: workflowName,
-                description: 'Full MTR coverage not evaluated: single-test rehearsal',
-                target_url: run.html_url,
-              });
-            }
             await github.rest.repos.createCommitStatus({
               ...context.repo,
               sha: headSha,
               state: result,
-              context: mtrTest ? 'MTR rehearsal' : workflowName,
-              description: mtrTest ? `REHEARSAL ${mtrTest}: ${result}; full suites not run` : (result === 'error' && {
-                workflow_changed: 'PR edits this workflow; result is not trusted',
-                incomplete_file_list: 'Incomplete PR file list; workflow trust cannot be verified',
-              }[process.env.SOURCE_UNTRUSTED_REASON]) || config.descriptions[result],
+              context: workflowName,
+              description: config.descriptions[result],
               target_url: run.html_url,
             });
 
@@ -509,7 +474,7 @@ jobs:
               return;
             }
 
-            if (!mtrTest && (result === 'success' || result === 'failure')) {
+            if (result === 'success' || result === 'failure') {
               for (const label of config.labels) {
                 try {
                   await github.rest.issues.getLabel({ ...context.repo, name: label.name });
@@ -547,7 +512,7 @@ jobs:
               }
             };
 
-            if (!mtrTest && (result === 'success' || result === 'failure')) {
+            if (result === 'success' || result === 'failure') {
               const selected = result === 'success' ? config.labels[0] : config.labels[1];
               const opposite = result === 'success' ? config.labels[1] : config.labels[0];
               await removeLabel(opposite.name);

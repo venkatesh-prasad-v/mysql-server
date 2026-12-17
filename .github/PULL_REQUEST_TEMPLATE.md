@@ -11,25 +11,10 @@
 
 ### Merge across versions
 
-<!-- Target the OLDEST applicable configured version. The bot tests candidates
-     across all versions first, then squashes this PR and creates/merges forward
-     integration PRs one at a time. Source and resolution PRs need human review;
-     verified generated PRs do not need an additional approval.
-
-     Replace Merge-Through below with the last version needing the fix. For a
-     backport-only fix, set it equal to this PR's target: later versions receive
-     null merges (history only, unchanged files), with no separate reason needed.
-     For an earlier stop beyond the PR target, add Merge-Reason explaining why
-     newer versions need no content. History continues through the last version.
-
-     Optional reviewed conflict resolutions (one per target version):
-     Resolution-PR: 9.7 https://github.com/RidhaOracle/mysql-server/pull/456
-     Resolution-PR: trunk https://github.com/RidhaOracle/mysql-server/pull/457
-     Resolutions must include the exact candidate and target inputs published by
-     the bot. Matching CI is reused; missing tests run independently of PR creation.
-     Earlier merges remain if a later version blocks. No backports from trunk. -->
-
-Merge-Through: trunk
+<!-- Target the oldest applicable version: 8.0, 8.4, 9.7, or trunk.
+     A maintainer comments /integrate after OCA verification.
+     Demo mode skips version CI. Changes merge forward
+     through trunk. No propagation metadata is needed. Conflicts fail the run. -->
 
 ### How was it tested?
 

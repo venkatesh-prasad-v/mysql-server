@@ -10,11 +10,15 @@ import tempfile
 import time
 from pathlib import Path
 
-from .policy import Blocked, check_content, require, sha
+from .policy import Blocked, branch_name, check_content, require, sha
 
 
 class MergeConflict(Blocked):
     """A content conflict, distinct from a missing object or failed Git command."""
+
+    def __init__(self, paths):
+        super().__init__("Content conflict requires a reviewed resolution")
+        self.paths = paths
 
 
 class PublicGraph:
@@ -42,7 +46,7 @@ class PublicGraph:
         if self.temp:
             self.temp.cleanup()
 
-    def run(self, *args, input=None, token=None, author=None):
+    def run(self, *args, input=None, token=None, commit_date=None):
         fetching = args[0] == "fetch"
         timeout = 600
         if fetching:
@@ -57,8 +61,8 @@ class PublicGraph:
                    GIT_TERMINAL_PROMPT="0", GIT_AUTHOR_NAME="CE Merge Coordinator",
                    GIT_AUTHOR_EMAIL="ce-merge@localhost", GIT_COMMITTER_NAME="CE Merge Coordinator",
                    GIT_COMMITTER_EMAIL="ce-merge@localhost", GIT_NO_REPLACE_OBJECTS="1")
-        if author:
-            env.update(GIT_AUTHOR_NAME=author[0], GIT_AUTHOR_EMAIL=author[1])
+        if commit_date is not None:
+            env.update(GIT_AUTHOR_DATE=commit_date, GIT_COMMITTER_DATE=commit_date)
         if token:
             credentials = base64.b64encode(("x-access-token:" + token).encode()).decode()
             env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
@@ -85,7 +89,8 @@ class PublicGraph:
                 raise
         if process.returncode:
             if args[0] == "merge-tree" and process.returncode == 1:
-                raise MergeConflict("Content conflict requires a reviewed resolution")
+                paths = stdout.decode("utf-8", errors="replace").split("\0")[1:]
+                raise MergeConflict(list(dict.fromkeys(path for path in paths if path)))
             if fetching:
                 logging.warning("Public Git fetch failed (exit code: %s)", process.returncode)
             raise Blocked("Git validation failed; inspect the operation privately")
@@ -136,42 +141,38 @@ class PublicGraph:
         return paths, commits
 
     def merge_tree(self, base, head):
-        result = self.run("merge-tree", "--write-tree", sha(base), sha(head))
-        return sha(result.splitlines()[0])
+        result = self.run("merge-tree", "--write-tree", "--name-only", "--no-messages",
+                          "-z", sha(base), sha(head))
+        return sha(result.split("\0", 1)[0])
 
-    def commit(self, tree, parents, message="CE candidate", author=None):
-        args = ["commit-tree", sha(tree)]
-        for parent in parents:
-            args.extend(["-p", sha(parent)])
-        return self.run(*args, input=(message + "\n").encode(), author=author)
+    def commit(self, tree, parents, message):
+        parents = [sha(parent) for parent in parents]
+        # Recreate the same candidate on a later run so a reviewed resolution
+        # can refer to its exact SHA even though it was never published.
+        timestamps = self.run("show", "-s", "--format=%ct", *parents).splitlines()
+        date = f"@{max(map(int, timestamps))} +0000"
+        return self.run("commit-tree", sha(tree), "-p", parents[0], "-p", parents[1],
+                        input=(message + "\n").encode(), commit_date=date)
 
-    def candidates(self, steps, head, operation):
-        previous = head
-        for index, step in enumerate(steps):
-            base = step["base_sha"]
-            step["input_head"] = previous
-            # Inspect original history even when the resulting commit is squashed.
-            self.inspect(base, previous)
-            tree = step.get("resolved_tree") or (self.tree(base) if step["null"] else self.merge_tree(base, previous))
-            squash = step.get("squash", index == 0)
-            step["parents"] = [base] if squash else [base, previous]
-            step["tree"] = tree
-            author = self.run("show", "-s", "--format=%an%n%ae", previous).splitlines() if squash else None
-            authors = self.run("log", "--format=Co-authored-by: %an <%ae>", previous, "--not", base).splitlines() if squash else []
-            step["after"] = self.commit(tree, step["parents"],
-                (step.get("message", "") + "\n\n" if step.get("message") else "") +
-                f'CE integration {operation} into {step["branch"]}' +
-                (" (reviewed ancestry-only propagation)" if step["null"] else "") +
-                ("\n\n" + "\n".join(dict.fromkeys(authors)) if squash else ""), author=author)
-            previous = step["after"]
-            self.inspect(base, previous)
-        return steps
-
-    def remote_refs(self, refs):
-        return {line.split()[1]: line.split()[0] for line in
-                self.run("ls-remote", "--refs", self.remote, *refs).splitlines()}
+    def push_candidates(self, steps, token):
+        leases, refspecs = [], []
+        for step in steps:
+            ref = "refs/heads/" + branch_name(step["branch"])
+            base, candidate = sha(step["base_sha"]), sha(step["after"])
+            # An explicit lease pins the old tip and permits force updates.
+            # Independently require a fast-forward before using it.
+            require(self.ancestor(base, candidate), "Candidate would rewrite release history")
+            leases.append(f"--force-with-lease={ref}:{base}")
+            refspecs.append(f"{candidate}:{ref}")
+        require(refspecs, "Atomic push requires at least one candidate")
+        try:
+            self.run("push", "--atomic", *leases, self.remote, *refspecs, token=token)
+        except (Blocked, OSError, subprocess.TimeoutExpired):
+            raise Blocked("Atomic push was not confirmed. Compare the remote branch tips with the "
+                          "tested plan before starting a new integration.") from None
 
     def export_candidates(self, steps, path):
+        path = Path(path).resolve()
         refs = []
         for i, step in enumerate(steps):
             ref = f"refs/ce-candidates/{i}"
@@ -191,5 +192,5 @@ class PublicGraph:
 
     def restore_candidates(self, steps, path):
         self.fetch([step["base_sha"] for step in steps])
-        self.run("fetch", "--no-tags", str(path),
+        self.run("fetch", "--no-tags", str(Path(path).resolve()),
                  *[f"refs/ce-candidates/{i}" for i in range(len(steps))])

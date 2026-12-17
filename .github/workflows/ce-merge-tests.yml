@@ -5,6 +5,13 @@ on:
     paths:
       - 'scripts/ce_merge/**'
       - 'scripts/ci/**'
+      - '.github/workflows/mtr.yml'
+      - '.github/workflows/pr-ci-report.yml'
+      - '.github/workflows/pr-build.yml'
+      - '.github/workflows/clang-format.yml'
+      - '.github/workflows/assign-codeowners.yml'
+      - '.github/workflows/labeler.yml'
+      - '.github/workflows/reset-pr-head-state.yml'
       - '.github/ce-merge-*.json'
       - '.github/workflows/ce-merge*.yml'
       - '.github/workflows/merge-version-tests.yml'
@@ -19,3 +26,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -W error::ResourceWarning -m unittest discover -s scripts/ce_merge/tests -v
+      - run: node --test scripts/ce_merge/tests/pr_ci_report.test.cjs
